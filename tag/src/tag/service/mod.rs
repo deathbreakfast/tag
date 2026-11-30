@@ -143,7 +143,7 @@ async fn set_status(
     operation: &'static str,
     v: &Valence,
 ) -> Result<TagDetailDto, TagError> {
-    let before = Tag::get(id, v, valence::use_!(r"In **service**, we **load Tag** so the application can decide what to do next in this workflow. The result is used by **service** logic—not necessarily displayed on a page unless that feature’s UI shows it."))
+    let before = Tag::get(id, v, valence::use_!(r"We load the tag you asked to archive or restore, to check that it exists and whether it is already in that state before changing it."))
         .await
         .map_err(|e| TagError::service(operation, e))?
         .ok_or_else(|| TagError::not_found(id))?;
@@ -153,7 +153,7 @@ async fn set_status(
         return Ok(to_detail_dto_with_id(&before, id, owner));
     }
     let updated = before
-        .get_mutable(v, valence::use_!(r"In **service**, we **update Tag Mutable** in place so saved changes apply on the next read. The same actors who can run **service** use the updated values; this step is not a silent copy to an external marketing system."))
+        .get_mutable(v, valence::use_!(r"We save the tag's archived or active status when its owner archives or restores it, so it is hidden from or shown again in tag lists and search."))
         .set_status(status.as_str().to_string())
         .map_err(|e| TagError::service(operation, e))?
         .set_updated_at(Utc::now())
@@ -251,6 +251,8 @@ pub async fn list(
     search: Option<String>,
     taxonomy: Option<String>,
 ) -> Result<Vec<TagRowDto>, TagError> {
+    // Valence's query builder has no "not equals" or OR predicate, so
+    // "status is not archived, or unset" can't be expressed in the query.
     let rows = list_rows(v, search, taxonomy).await?;
     Ok(rows.into_iter().filter(|r| !r.archived).collect())
 }
