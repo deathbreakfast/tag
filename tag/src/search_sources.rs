@@ -87,6 +87,7 @@ mod tests {
                 description: Some("d".into()),
                 owner_display: "you".into(),
                 updated_at: Utc::now(),
+                archived: false,
             }],
             "tag_catalog_search_source",
         );

@@ -7,9 +7,9 @@ valence_schema! {
     Tag {
         repository: "https://github.com/unified-field-dev/tag",
         table: "tag",
-        version: "0.2.0",
+        version: "0.3.0",
         database: crate::embedded_surreal::DEFAULT_STORAGE,
-        description: "Shared tag catalog row (name, taxonomy, description). Any signed-in user, or an active service user acting for its owner, may read; any signed-in user may create; only the owner may update or delete.",
+        description: "Shared tag catalog row (name, taxonomy, description). Any signed-in user, or an active service user acting for its owner, may read; any signed-in user may create; only the owner may update, archive or delete. Archived tags stay readable but are hidden from list and search by default.",
 
         traits: [HistorySource],
 
@@ -53,6 +53,11 @@ valence_schema! {
                 required: false,
             },
             description: {
+                r#type: FieldType::String,
+                required: false,
+            },
+            // `active` or `archived`; a missing value reads as `active`.
+            status: {
                 r#type: FieldType::String,
                 required: false,
             },

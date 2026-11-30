@@ -259,6 +259,7 @@ mod tests {
             owner_display: "you".into(),
             created_at: Default::default(),
             updated_at: Default::default(),
+            archived: false,
         }
     }
 
