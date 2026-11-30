@@ -16,6 +16,36 @@ pub fn normalize_name_key(name: &str) -> String {
     name.trim().to_lowercase()
 }
 
+/// Lifecycle state of a tag. Archived tags are hidden from list and search by
+/// default but keep their name, so the name stays taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TagStatus {
+    /// Visible in list and search.
+    Active,
+    /// Hidden from list and search unless asked for.
+    Archived,
+}
+
+impl TagStatus {
+    /// The value stored in the `status` column.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Archived => "archived",
+        }
+    }
+
+    /// Read a stored `status`; a missing or unknown value counts as active.
+    #[must_use]
+    pub fn from_stored(value: Option<&str>) -> Self {
+        match value {
+            Some("archived") => Self::Archived,
+            _ => Self::Active,
+        }
+    }
+}
+
 /// Input for creating a new tag.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TagCreateInput {
@@ -53,6 +83,8 @@ pub struct TagRowDto {
     pub owner_display: String,
     /// Last-updated timestamp.
     pub updated_at: DateTime<Utc>,
+    /// Whether the tag is archived.
+    pub archived: bool,
 }
 
 /// Full tag row shape used on the detail page.
@@ -72,4 +104,22 @@ pub struct TagDetailDto {
     pub created_at: DateTime<Utc>,
     /// Last-updated timestamp.
     pub updated_at: DateTime<Utc>,
+    /// Whether the tag is archived.
+    pub archived: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TagStatus;
+
+    #[test]
+    fn missing_or_unknown_status_reads_as_active() {
+        assert_eq!(TagStatus::from_stored(None), TagStatus::Active);
+        assert_eq!(TagStatus::from_stored(Some("bogus")), TagStatus::Active);
+        assert_eq!(
+            TagStatus::from_stored(Some("archived")),
+            TagStatus::Archived
+        );
+        assert_eq!(TagStatus::Archived.as_str(), "archived");
+    }
 }

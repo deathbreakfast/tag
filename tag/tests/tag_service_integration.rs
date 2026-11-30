@@ -6,7 +6,7 @@ mod helpers;
 
 use helpers::{as_user, setup_shared_db, valence_for, TEST_USER_A, TEST_USER_B};
 use tag::types::{TagCreateInput, TagUpdateInput};
-use tag::{create, delete, get, list, update};
+use tag::{archive, create, delete, get, list, list_including_archived, unarchive, update};
 use uf_search_core::SearchSourceProvider;
 use valence::{SchemaRegistry, TraitRegistry};
 
@@ -551,4 +551,153 @@ async fn tag_assignment_table_is_not_registered() {
     assert!(SchemaRegistry::global()
         .get_schema("tag_assignment")
         .is_none());
+}
+
+async fn make_tag(v: &valence::Valence, name: &str) -> String {
+    create(
+        TagCreateInput {
+            name: name.into(),
+            taxonomy: None,
+            description: None,
+        },
+        v,
+    )
+    .await
+    .expect("create")
+    .id
+}
+
+async fn status_rows(v: &valence::Valence, id: &str) -> Vec<(String, String)> {
+    history_rows_for_tag(v, id)
+        .await
+        .iter()
+        .filter(|r| r.get("field_name").and_then(|x| x.as_str()) == Some("status"))
+        .map(|r| {
+            let s = |k: &str| {
+                r.get(k)
+                    .and_then(|x| x.as_str())
+                    .unwrap_or_default()
+                    .to_string()
+            };
+            (s("old_value"), s("new_value"))
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn archive_hides_from_list_and_search_and_writes_history_happy_path() {
+    let v = valence_for(TEST_USER_A).await;
+    let id = make_tag(&v, "Archive Me").await;
+
+    let detail = archive(&id, &v).await.expect("archive");
+    assert!(detail.archived);
+
+    let rows = list(&v, None, None).await.expect("list");
+    assert!(
+        !rows.iter().any(|r| r.id == id),
+        "archived hidden by default"
+    );
+    let all = list_including_archived(&v, None, None)
+        .await
+        .expect("list all");
+    let row = all.iter().find(|r| r.id == id).expect("still listed");
+    assert!(row.archived);
+
+    let found = tag::search_sources::TagCatalogSearchSource
+        .query(&v, "archive me", 10)
+        .await
+        .expect("search");
+    assert!(
+        !found.iter().any(|i| i.id == id),
+        "archived hidden from search"
+    );
+
+    assert!(get(&id, &v).await.expect("get").expect("exists").archived);
+    assert_eq!(
+        status_rows(&v, &id).await,
+        vec![("active".to_string(), "archived".to_string())]
+    );
+}
+
+#[tokio::test]
+async fn unarchive_restores_list_and_writes_history_happy_path() {
+    let v = valence_for(TEST_USER_A).await;
+    let id = make_tag(&v, "Round Trip").await;
+    archive(&id, &v).await.expect("archive");
+
+    let detail = unarchive(&id, &v).await.expect("unarchive");
+    assert!(!detail.archived);
+    assert!(list(&v, None, None)
+        .await
+        .expect("list")
+        .iter()
+        .any(|r| r.id == id));
+    let rows = status_rows(&v, &id).await;
+    assert_eq!(rows.len(), 2);
+    assert!(rows.contains(&("archived".to_string(), "active".to_string())));
+}
+
+#[tokio::test]
+async fn archive_twice_is_a_no_op_without_new_history_sad() {
+    let v = valence_for(TEST_USER_A).await;
+    let id = make_tag(&v, "Twice").await;
+    archive(&id, &v).await.expect("first");
+    assert!(archive(&id, &v).await.expect("second").archived);
+    assert_eq!(status_rows(&v, &id).await.len(), 1);
+}
+
+#[tokio::test]
+async fn archive_missing_tag_is_not_found_sad() {
+    let v = valence_for(TEST_USER_A).await;
+    let err = archive("does-not-exist", &v).await.expect_err("missing");
+    assert!(matches!(err, tag::TagError::NotFound { .. }));
+}
+
+#[tokio::test]
+async fn non_owner_cannot_archive_or_unarchive_sad() {
+    let base = setup_shared_db().await;
+    let owner_v = as_user(&base, TEST_USER_A);
+    let other_v = as_user(&base, TEST_USER_B);
+    let id = make_tag(&owner_v, "Owned Archive").await;
+
+    let err = archive(&id, &other_v).await.expect_err("non-owner archive");
+    assert!(matches!(err, tag::TagError::AccessDenied { .. }), "{err}");
+    assert!(
+        !get(&id, &owner_v)
+            .await
+            .expect("get")
+            .expect("exists")
+            .archived
+    );
+
+    archive(&id, &owner_v).await.expect("owner archive");
+    let err = unarchive(&id, &other_v)
+        .await
+        .expect_err("non-owner unarchive");
+    assert!(matches!(err, tag::TagError::AccessDenied { .. }), "{err}");
+    assert!(
+        get(&id, &owner_v)
+            .await
+            .expect("get")
+            .expect("exists")
+            .archived
+    );
+}
+
+#[tokio::test]
+async fn archived_tag_still_holds_its_name_sad() {
+    let v = valence_for(TEST_USER_A).await;
+    let id = make_tag(&v, "Held Name").await;
+    archive(&id, &v).await.expect("archive");
+    let err = create(
+        TagCreateInput {
+            name: "held name".into(),
+            taxonomy: None,
+            description: None,
+        },
+        &v,
+    )
+    .await
+    .expect_err("duplicate");
+    assert!(matches!(err, tag::TagError::DuplicateName { .. }));
 }

@@ -134,6 +134,18 @@ impl TagHistoryWriter {
                     )
                     .await?;
                 }
+                if fields.status.has_changed() {
+                    append_row(
+                        source.clone(),
+                        "status",
+                        &display_opt(fields.status.before()),
+                        &display_opt(fields.status.after()),
+                        None,
+                        actor.clone(),
+                        valence,
+                    )
+                    .await?;
+                }
                 if fields.description.has_changed() {
                     append_row(
                         source.clone(),

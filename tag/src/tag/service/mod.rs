@@ -17,11 +17,14 @@ use valence::{Model, Mutation, MutationKind, StringPredicate, Valence};
 
 use crate::generated::Tag;
 use crate::side_effects::TagHistoryWriter;
-use crate::types::{normalize_name_key, TagCreateInput, TagDetailDto, TagRowDto, TagUpdateInput};
+use crate::types::{
+    normalize_name_key, TagCreateInput, TagDetailDto, TagRowDto, TagStatus, TagUpdateInput,
+};
 
 use super::TagError;
 use helpers::{
-    ensure_caller_may_delete_tag, owner_display, record_id_str, to_detail_dto_with_id, to_row_dto,
+    ensure_caller_owns_tag, is_archived, owner_display, record_id_str, to_detail_dto_with_id,
+    to_row_dto,
 };
 
 /// Create a new tag and write its `created` history row.
@@ -38,6 +41,7 @@ pub async fn create(input: TagCreateInput, v: &Valence) -> Result<TagDetailDto, 
         name_key.clone(),
         input.taxonomy,
         input.description,
+        Some(TagStatus::Active.as_str().to_string()),
         now,
         now,
     )
@@ -118,6 +122,61 @@ pub async fn update(
     Ok(to_detail_dto_with_id(&updated, id, owner))
 }
 
+/// Archive a tag: hide it from [`list`] and search, keep the row and its name.
+///
+/// Only the owner (or System) may archive; others get
+/// [`TagError::AccessDenied`]. Writes a `status` history row. Archiving an
+/// archived tag returns it unchanged with no history row.
+pub async fn archive(id: &str, v: &Valence) -> Result<TagDetailDto, TagError> {
+    set_status(id, TagStatus::Archived, "archive", v).await
+}
+
+/// Restore an archived tag to [`list`] and search. Same owner gate and history
+/// behavior as [`archive`].
+pub async fn unarchive(id: &str, v: &Valence) -> Result<TagDetailDto, TagError> {
+    set_status(id, TagStatus::Active, "unarchive", v).await
+}
+
+async fn set_status(
+    id: &str,
+    status: TagStatus,
+    operation: &'static str,
+    v: &Valence,
+) -> Result<TagDetailDto, TagError> {
+    let before = Tag::get(id, v, valence::use_!(r"We load the tag you asked to archive or restore, to check that it exists and whether it is already in that state before changing it."))
+        .await
+        .map_err(|e| TagError::service(operation, e))?
+        .ok_or_else(|| TagError::not_found(id))?;
+    ensure_caller_owns_tag(id, operation, v).await?;
+    if is_archived(&before) == (status == TagStatus::Archived) {
+        let owner = owner_display(id, v).await;
+        return Ok(to_detail_dto_with_id(&before, id, owner));
+    }
+    let updated = before
+        .get_mutable(v, valence::use_!(r"We save the tag's archived or active status when its owner archives or restores it, so it is hidden from or shown again in tag lists and search."))
+        .set_status(status.as_str().to_string())
+        .map_err(|e| TagError::service(operation, e))?
+        .set_updated_at(Utc::now())
+        .map_err(|e| TagError::service(operation, e))?
+        .commit()
+        .await
+        .map_err(|e| TagError::service(operation, e))?;
+    let field_changes = crate::generated::TagFieldChanges::compute(Some(&before), Some(&updated));
+    let mutation = Mutation::new(
+        MutationKind::Update,
+        Some(before),
+        Some(updated.clone()),
+        field_changes,
+        v,
+    );
+    TagHistoryWriter
+        .on_mutation_with_tag_id(&mutation, Some(id))
+        .await
+        .map_err(|e| TagError::service(operation, e))?;
+    let owner = owner_display(id, v).await;
+    Ok(to_detail_dto_with_id(&updated, id, owner))
+}
+
 /// Delete a tag by id and write its `deleted` history row.
 ///
 /// Authorizes Delete for the caller (owner / System), appends history under the
@@ -131,7 +190,7 @@ pub async fn delete(id: &str, v: &Valence) -> Result<(), TagError> {
     else {
         return Ok(());
     };
-    ensure_caller_may_delete_tag(id, v).await?;
+    ensure_caller_owns_tag(id, "delete", v).await?;
     let field_changes = crate::generated::TagFieldChanges::compute(Some(&before), None);
     let mutation = valence::Mutation::new(
         valence::MutationKind::Delete,
@@ -182,9 +241,32 @@ pub async fn get_by_name(name: &str, v: &Valence) -> Result<Option<TagDetailDto>
     Ok(Some(to_detail_dto_with_id(&tag, &id, owner)))
 }
 
-/// List tags, optionally filtered by a name-contains `search` term (ignoring
-/// case) and/or exact `taxonomy`, ordered by most-recently updated first.
+/// List active tags, newest update first.
+///
+/// Optionally filters by a name-contains `search` term (ignoring case) and/or
+/// exact `taxonomy`. Archived tags are left out; use
+/// [`list_including_archived`] for them.
 pub async fn list(
+    v: &Valence,
+    search: Option<String>,
+    taxonomy: Option<String>,
+) -> Result<Vec<TagRowDto>, TagError> {
+    // Valence's query builder has no "not equals" or OR predicate, so
+    // "status is not archived, or unset" can't be expressed in the query.
+    let rows = list_rows(v, search, taxonomy).await?;
+    Ok(rows.into_iter().filter(|r| !r.archived).collect())
+}
+
+/// Like [`list`], but archived tags are included (see [`TagRowDto::archived`]).
+pub async fn list_including_archived(
+    v: &Valence,
+    search: Option<String>,
+    taxonomy: Option<String>,
+) -> Result<Vec<TagRowDto>, TagError> {
+    list_rows(v, search, taxonomy).await
+}
+
+async fn list_rows(
     v: &Valence,
     search: Option<String>,
     taxonomy: Option<String>,
