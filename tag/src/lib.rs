@@ -21,6 +21,11 @@
 //!   [Get started](#tag-catalog-crud)
 //! - **Ownership-gated delete** — Only the tag owner or System may delete a
 //!   row; see [`privacy_policies`].
+//! - **Archive and unarchive** — [`archive`] and [`unarchive`] flip a tag's
+//!   `status` (owner or System only) and write a `status` history row.
+//!   Archived tags are hidden from [`list`] and the search source;
+//!   [`list_including_archived`] returns them. They keep their name, so a
+//!   create or rename onto it still fails with [`TagError::DuplicateName`].
 //! - **Catalog search source** — [`search_sources::TagCatalogSearchSource`]
 //!   feeds Orbital pickers; `tag-app` wraps it in `TagCatalogPicker`.
 //!

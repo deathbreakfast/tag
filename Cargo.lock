@@ -563,7 +563,7 @@ version = "3.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "faf9468729b8cbcea668e36183cb69d317348c2e08e994829fb56ebfdfbaac34"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -663,6 +663,15 @@ name = "constant_time_eq"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7c74b8349d32d297c9134b8c88677813a227df8f779daa29bfc29c183fe3dca6"
+
+[[package]]
+name = "constant_time_eq"
+version = "0.6.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "144e7f1de087984240b7816d47f698b414979faa6f40839c5b86d6bd47db57b7"
+dependencies = [
+ "rustversion",
+]
 
 [[package]]
 name = "convert_case"
@@ -1047,7 +1056,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2126,7 +2135,7 @@ dependencies = [
 [[package]]
 name = "lepton-shell"
 version = "0.2.0"
-source = "git+https://github.com/unified-field-dev/lepton-uf-app?branch=main#9bf23f307492ff7a10676bab75c552a8f29f04e8"
+source = "git+https://github.com/unified-field-dev/lepton-uf-app?branch=main#f4622cf109306c29f0ace6c29bb096f7b6b16e08"
 dependencies = [
  "chrono",
  "crc32fast",
@@ -2598,7 +2607,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 [[package]]
 name = "meson"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/meson?branch=main#752fbb1b2adb5f4a17183dd900f8d8d4ef169104"
+source = "git+https://github.com/unified-field-dev/meson?branch=main#9161265404e6974715caaf8a3fa60a23ac92211c"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2618,12 +2627,13 @@ dependencies = [
  "uf-valence",
  "uf-valence-codegen",
  "uuid",
+ "zip",
 ]
 
 [[package]]
 name = "meson-leptos"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/meson?branch=main#752fbb1b2adb5f4a17183dd900f8d8d4ef169104"
+source = "git+https://github.com/unified-field-dev/meson?branch=main#9161265404e6974715caaf8a3fa60a23ac92211c"
 dependencies = [
  "axum",
  "higgs",
@@ -2825,7 +2835,7 @@ checksum = "8c04f5d74368e4d0dfe06c45c8627c81bd7c317d52762d118fb9b3076f6420fd"
 [[package]]
 name = "orbital-base-components"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "chrono",
  "icondata",
@@ -2849,7 +2859,7 @@ dependencies = [
 [[package]]
 name = "orbital-charts"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "bitflags",
  "chrono",
@@ -2874,12 +2884,13 @@ dependencies = [
 [[package]]
 name = "orbital-core-components"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "chrono",
  "icondata",
  "icondata_core",
  "inventory",
+ "js-sys",
  "leptos",
  "orbital-base-components",
  "orbital-macros",
@@ -2899,7 +2910,7 @@ dependencies = [
 [[package]]
 name = "orbital-data"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "chrono",
  "serde",
@@ -2908,7 +2919,7 @@ dependencies = [
 [[package]]
 name = "orbital-datatable"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "bitflags",
  "chrono",
@@ -2936,7 +2947,7 @@ dependencies = [
 [[package]]
 name = "orbital-date-pickers"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "bitflags",
  "chrono",
@@ -2957,7 +2968,7 @@ dependencies = [
 [[package]]
 name = "orbital-discussion"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "ammonia",
  "bitflags",
@@ -2983,7 +2994,7 @@ dependencies = [
 [[package]]
 name = "orbital-graph"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "icondata",
  "inventory",
@@ -3001,7 +3012,7 @@ dependencies = [
 [[package]]
 name = "orbital-history"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "bitflags",
  "chrono",
@@ -3027,7 +3038,7 @@ dependencies = [
 [[package]]
 name = "orbital-macros"
 version = "0.1.5"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "darling",
  "proc-macro2",
@@ -3038,7 +3049,7 @@ dependencies = [
 [[package]]
 name = "orbital-markdown"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "ammonia",
  "linkify",
@@ -3049,7 +3060,7 @@ dependencies = [
 [[package]]
 name = "orbital-motion"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "icondata",
  "icondata_core",
@@ -3069,7 +3080,7 @@ dependencies = [
 [[package]]
 name = "orbital-paging"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "base64 0.22.1",
  "leptos",
@@ -3082,7 +3093,7 @@ dependencies = [
 [[package]]
 name = "orbital-primitives"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "icondata",
  "icondata_core",
@@ -3108,7 +3119,7 @@ dependencies = [
 [[package]]
 name = "orbital-scheduler"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "bitflags",
  "chrono",
@@ -3133,7 +3144,7 @@ dependencies = [
 [[package]]
 name = "orbital-shell"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "icondata",
  "icondata_core",
@@ -3154,7 +3165,7 @@ dependencies = [
 [[package]]
 name = "orbital-style"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "cfg-if",
  "leptos",
@@ -3165,7 +3176,7 @@ dependencies = [
 [[package]]
 name = "orbital-theme"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "getset",
  "leptos",
@@ -3177,7 +3188,7 @@ dependencies = [
 [[package]]
 name = "orbital-tree"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "icondata_core",
  "inventory",
@@ -3188,7 +3199,7 @@ dependencies = [
 [[package]]
 name = "orbital-ui"
 version = "0.1.4"
-source = "git+https://github.com/unified-field-dev/orbital?branch=main#bf5e1a74d21f0f3f0a92c5fe3a142883b68072fe"
+source = "git+https://github.com/unified-field-dev/orbital?branch=main#281c4f58934c731155c918531c10eddf2e36d24b"
 dependencies = [
  "axum",
  "cfg-if",
@@ -3819,7 +3830,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4253,7 +4264,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5101,7 +5112,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5364,7 +5375,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "50e69a15e21b2ff22c415446983978bded3244195f17d59cb113551c1e806f91"
 dependencies = [
  "base32",
- "constant_time_eq",
+ "constant_time_eq 0.3.1",
  "hmac",
  "sha1",
  "sha2",
@@ -5619,7 +5630,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 [[package]]
 name = "uf-appearance"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#163405457eaa5bd1e47029a4e4873ed1a2531510"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#38ac472be593aa5a90b4b57f9f11b4903164e2ad"
 dependencies = [
  "icondata",
  "inventory",
@@ -5631,7 +5642,7 @@ dependencies = [
 [[package]]
 name = "uf-help"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#163405457eaa5bd1e47029a4e4873ed1a2531510"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#38ac472be593aa5a90b4b57f9f11b4903164e2ad"
 dependencies = [
  "async-trait",
  "chrono",
@@ -5655,7 +5666,7 @@ dependencies = [
 [[package]]
 name = "uf-help-macros"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#163405457eaa5bd1e47029a4e4873ed1a2531510"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#38ac472be593aa5a90b4b57f9f11b4903164e2ad"
 dependencies = [
  "darling",
  "proc-macro2",
@@ -5666,7 +5677,7 @@ dependencies = [
 [[package]]
 name = "uf-integrations"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#163405457eaa5bd1e47029a4e4873ed1a2531510"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#38ac472be593aa5a90b4b57f9f11b4903164e2ad"
 dependencies = [
  "icondata",
  "inventory",
@@ -5715,7 +5726,7 @@ dependencies = [
 [[package]]
 name = "uf-product"
 version = "0.3.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#163405457eaa5bd1e47029a4e4873ed1a2531510"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#38ac472be593aa5a90b4b57f9f11b4903164e2ad"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -5725,7 +5736,10 @@ dependencies = [
  "dashmap 5.5.3",
  "higgs",
  "higgs-host",
+ "icondata",
  "inventory",
+ "lepton-auth",
+ "lepton-auth-ui",
  "lepton-host-adapter",
  "lepton-identity",
  "leptos",
@@ -5752,7 +5766,7 @@ dependencies = [
 [[package]]
 name = "uf-product-macros"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#163405457eaa5bd1e47029a4e4873ed1a2531510"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#38ac472be593aa5a90b4b57f9f11b4903164e2ad"
 dependencies = [
  "darling",
  "proc-macro2",
@@ -5771,7 +5785,7 @@ dependencies = [
 [[package]]
 name = "uf-search-core"
 version = "0.1.0"
-source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#163405457eaa5bd1e47029a4e4873ed1a2531510"
+source = "git+https://github.com/unified-field-dev/unified-field-product?branch=main#38ac472be593aa5a90b4b57f9f11b4903164e2ad"
 dependencies = [
  "anyhow",
  "serde",
@@ -6270,7 +6284,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6591,6 +6605,20 @@ name = "zeroize"
 version = "1.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e13c156562582aa81c60cb29407084cdb54c4164760106ab78e6c5b0858cf64e"
+dependencies = [
+ "zeroize_derive",
+]
+
+[[package]]
+name = "zeroize_derive"
+version = "1.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3c50655cbb0fe3fc43170059e702f1ce5e19b84cec58dc87b037a09935c2f328"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "zerotrie"
@@ -6627,18 +6655,21 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.1.3"
+version = "9.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1156b39d142a34b999c2310a50455e0cb3760bf7efad0122f796d813bee26ccb"
+checksum = "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
 dependencies = [
+ "constant_time_eq 0.6.2",
  "crc32fast",
  "flate2",
  "getrandom 0.4.3",
  "indexmap",
+ "libc",
  "memchr",
  "nix",
  "typed-path",
  "windows-sys 0.61.2",
+ "zeroize",
  "zopfli",
 ]
 

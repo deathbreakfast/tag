@@ -4,7 +4,7 @@ use valence::ownership::OwnershipService;
 use valence::Valence;
 
 use crate::generated::Tag;
-use crate::types::{TagDetailDto, TagRowDto};
+use crate::types::{TagDetailDto, TagRowDto, TagStatus};
 
 use super::TagError;
 
@@ -28,6 +28,10 @@ pub(super) async fn owner_display(tag_id: &str, v: &Valence) -> String {
     "owner".to_string()
 }
 
+pub(super) fn is_archived(tag: &Tag) -> bool {
+    TagStatus::from_stored(tag.status().map(String::as_str)) == TagStatus::Archived
+}
+
 pub(super) fn record_id_str(tag: &Tag) -> String {
     tag.id()
         .and_then(|r| valence::extract_id_from_record(r).ok())
@@ -42,6 +46,7 @@ pub(super) fn to_row_dto(tag: &Tag, owner_display: String) -> TagRowDto {
         description: tag.description().cloned(),
         owner_display,
         updated_at: *tag.updated_at(),
+        archived: is_archived(tag),
     }
 }
 
@@ -54,6 +59,7 @@ pub(super) fn to_detail_dto(tag: &Tag, owner_display: String) -> TagDetailDto {
         owner_display,
         created_at: *tag.created_at(),
         updated_at: *tag.updated_at(),
+        archived: is_archived(tag),
     }
 }
 
@@ -65,7 +71,11 @@ pub(super) fn to_detail_dto_with_id(tag: &Tag, id: &str, owner_display: String) 
     dto
 }
 
-pub(super) async fn ensure_caller_may_delete_tag(id: &str, v: &Valence) -> Result<(), TagError> {
+pub(super) async fn ensure_caller_owns_tag(
+    id: &str,
+    operation: &'static str,
+    v: &Valence,
+) -> Result<(), TagError> {
     if v.actor().user_id().is_none() {
         return Ok(());
     }
@@ -76,7 +86,7 @@ pub(super) async fn ensure_caller_may_delete_tag(id: &str, v: &Valence) -> Resul
     let actor_owner = valence::ownership::normalize_record_id_for_ownership(user_id);
     let ownership = OwnershipService::get_ownership_json("tag", &bare, v)
         .await
-        .map_err(|e| TagError::service("delete", e))?
+        .map_err(|e| TagError::service(operation, e))?
         .ok_or_else(|| TagError::access_denied("tag::TAG_DATA_OWNER"))?;
     let owner_id = ownership
         .get("owner_id")
