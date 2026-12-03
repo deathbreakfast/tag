@@ -438,9 +438,30 @@ async fn legacy_bot_actor_cannot_read_tag_sad() {
     assert_cannot_read(&as_service(&base, &legacy), &tag_id, &legacy).await;
 }
 
+/// Owner id on the tag's `valence_data_ownership` row, without a `user:` prefix.
+async fn tag_owner_id(base: &valence::Valence, tag_id: &str) -> Option<String> {
+    let system = base.with_actor(valence::Actor::System {
+        operation: "tag_owner_probe".into(),
+    });
+    let record_id = valence::ownership::normalize_record_id_for_ownership(tag_id);
+    valence::ownership::OwnershipService::get_ownership_json("tag", &record_id, &system)
+        .await
+        .expect("ownership lookup")
+        .and_then(|row| row.get("owner_id")?.as_str().map(str::to_string))
+        .map(|id| valence::ownership::normalize_record_id_for_ownership(&id))
+}
+
+fn rename(name: &str) -> TagUpdateInput {
+    TagUpdateInput {
+        name: Some(name.into()),
+        taxonomy: None,
+        description: None,
+    }
+}
+
 #[tokio::test]
-async fn active_service_user_cannot_create_or_update_tag_sad() {
-    let (base, tag_id) = service_user_fixture("Service user Read Only").await;
+async fn active_service_user_creates_tag_owned_by_its_owner_happy_path() {
+    let (base, _) = service_user_fixture("Fixture Tag").await;
     let service_user = as_service(&base, &format!("svc:{ACTIVE_SERVICE_USER}"));
 
     let created = create(
@@ -451,37 +472,156 @@ async fn active_service_user_cannot_create_or_update_tag_sad() {
         },
         &service_user,
     )
-    .await;
-    assert!(
-        is_privacy_denial(&created),
-        "service user must not create a tag: {created:?}"
+    .await
+    .expect("active service user creates a tag");
+    assert_eq!(created.owner_display, "you");
+    assert_eq!(
+        tag_owner_id(&base, &created.id).await.as_deref(),
+        Some(TEST_USER_A),
+        "the tag belongs to the service user's owner, not svc:<id>"
     );
 
-    let updated = update(
-        &tag_id,
-        TagUpdateInput {
-            name: Some("Renamed By Service user".into()),
+    // The owner rules match the row, so the owner can edit what its agent filed.
+    let renamed = update(
+        &created.id,
+        rename("Renamed By Owner"),
+        &as_user(&base, TEST_USER_A),
+    )
+    .await
+    .expect("owner updates the tag its service user created");
+    assert_eq!(renamed.name, "Renamed By Owner");
+    assert_eq!(renamed.owner_display, "you");
+}
+
+#[tokio::test]
+async fn active_service_user_updates_archives_and_deletes_owners_tag_happy_path() {
+    let (base, tag_id) = service_user_fixture("Owner Tag").await;
+    let service_user = as_service(&base, &format!("svc:{ACTIVE_SERVICE_USER}"));
+
+    let renamed = update(&tag_id, rename("Renamed By Service user"), &service_user)
+        .await
+        .expect("service user updates its owner's tag");
+    assert_eq!(renamed.name, "Renamed By Service user");
+    assert_eq!(renamed.owner_display, "you");
+
+    let archived = tag::archive(&tag_id, &service_user)
+        .await
+        .expect("service user archives its owner's tag");
+    assert!(archived.archived);
+    let restored = tag::unarchive(&tag_id, &service_user)
+        .await
+        .expect("service user restores its owner's tag");
+    assert!(!restored.archived);
+    assert_eq!(
+        tag_owner_id(&base, &tag_id).await.as_deref(),
+        Some(TEST_USER_A)
+    );
+
+    tag::delete(&tag_id, &service_user)
+        .await
+        .expect("service user deletes its owner's tag");
+    // Delete marks the row pending deletion until the deletion DAG runs.
+    let gone = tag::get(&tag_id, &as_user(&base, TEST_USER_A)).await;
+    let msg = gone.expect_err("deleted tag must not load").to_string();
+    assert!(
+        msg.contains("Pending deletion"),
+        "expected pending deletion after delete, got: {msg}"
+    );
+}
+
+#[tokio::test]
+async fn active_service_user_cannot_change_another_users_tag_sad() {
+    let (base, _) = service_user_fixture("Fixture Tag").await;
+    let other = create(
+        TagCreateInput {
+            name: "Someone Else".into(),
             taxonomy: None,
             description: None,
         },
-        &service_user,
+        &as_user(&base, TEST_USER_B),
     )
-    .await;
-    assert!(
-        is_privacy_denial(&updated),
-        "service user must not update its owner's tag: {updated:?}"
-    );
+    .await
+    .expect("user B creates tag");
+    let service_user = as_service(&base, &format!("svc:{ACTIVE_SERVICE_USER}"));
 
-    let owner_view = tag::get(&tag_id, &as_user(&base, TEST_USER_A))
+    let seen = tag::get(&other.id, &service_user)
+        .await
+        .expect("service user get")
+        .expect("service user still reads the shared catalog");
+    assert_eq!(seen.owner_display, TEST_USER_B);
+
+    let updated = update(&other.id, rename("Hijacked"), &service_user).await;
+    assert!(is_privacy_denial(&updated), "update: {updated:?}");
+    let archived = tag::archive(&other.id, &service_user).await;
+    assert!(is_privacy_denial(&archived), "archive: {archived:?}");
+    let deleted = tag::delete(&other.id, &service_user).await;
+    assert!(is_privacy_denial(&deleted), "delete: {deleted:?}");
+
+    let after = tag::get(&other.id, &as_user(&base, TEST_USER_B))
         .await
         .expect("owner get")
         .expect("tag still exists");
-    assert_eq!(owner_view.name, "Service user Read Only");
-    let filed = tag::get_by_name("Filed By Service user", &as_user(&base, TEST_USER_A))
-        .await
-        .expect("owner lookup");
-    assert!(
-        filed.is_none(),
-        "denied service user create must not leave a row"
-    );
+    assert_eq!(after.name, "Someone Else");
+    assert!(!after.archived);
+}
+
+#[tokio::test]
+async fn inactive_service_user_cannot_create_update_or_delete_tag_sad() {
+    let (base, tag_id) = service_user_fixture("Owner Kept").await;
+    for (service_user_id, who) in [
+        (SUSPENDED_SERVICE_USER, "suspended service user"),
+        (OWNERLESS_SERVICE_USER, "service user without an owner"),
+        (MISSING_SERVICE_USER, "missing service user"),
+    ] {
+        let service_user = as_service(&base, &format!("svc:{service_user_id}"));
+        let name = format!("Filed By {who}");
+        let created = create(
+            TagCreateInput {
+                name: name.clone(),
+                taxonomy: None,
+                description: None,
+            },
+            &service_user,
+        )
+        .await;
+        assert!(is_privacy_denial(&created), "{who} create: {created:?}");
+        let filed = tag::get_by_name(&name, &as_user(&base, TEST_USER_A))
+            .await
+            .expect("owner lookup");
+        assert!(filed.is_none(), "{who}: denied create must not leave a row");
+
+        // The tag is hidden from these actors, so writes fail before or at privacy.
+        let updated = update(&tag_id, rename("Renamed"), &service_user).await;
+        assert!(updated.is_err(), "{who} update: {updated:?}");
+        let archived = tag::archive(&tag_id, &service_user).await;
+        assert!(archived.is_err(), "{who} archive: {archived:?}");
+        let _ = tag::delete(&tag_id, &service_user).await;
+
+        let owner_view = tag::get(&tag_id, &as_user(&base, TEST_USER_A))
+            .await
+            .expect("owner get")
+            .unwrap_or_else(|| panic!("{who} must not delete the tag"));
+        assert_eq!(owner_view.name, "Owner Kept");
+        assert!(!owner_view.archived);
+    }
+}
+
+#[tokio::test]
+async fn builtin_service_user_cannot_create_tag_sad() {
+    let (base, _) = service_user_fixture("Fixture Tag").await;
+    for service_name in ["spectra-ingest", "cron", "svc:"] {
+        let created = create(
+            TagCreateInput {
+                name: format!("Filed By {service_name}"),
+                taxonomy: None,
+                description: None,
+            },
+            &as_service(&base, service_name),
+        )
+        .await;
+        assert!(
+            is_privacy_denial(&created),
+            "{service_name} create: {created:?}"
+        );
+    }
 }
