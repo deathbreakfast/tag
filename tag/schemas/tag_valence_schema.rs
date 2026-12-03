@@ -1,5 +1,8 @@
 #[allow(unused_imports)]
-use crate::privacy_policies::{TAG_DATA_OWNER, TAG_READ_ACTIVE_SERVICE_USER, TAG_SIGNED_IN_USER};
+use crate::privacy_policies::{
+    TAG_ACTIVE_SERVICE_USER_FOR_OWNER, TAG_CREATE_ACTIVE_SERVICE_USER, TAG_DATA_OWNER,
+    TAG_READ_ACTIVE_SERVICE_USER, TAG_SIGNED_IN_USER,
+};
 use valence::prelude::*;
 use valence::privacy_policies::common::SYSTEM_ONLY;
 
@@ -9,25 +12,29 @@ valence_schema! {
         table: "tag",
         version: "0.3.0",
         database: crate::embedded_surreal::DEFAULT_STORAGE,
-        description: "Shared tag catalog row (name, taxonomy, description). Any signed-in user, or an active service user acting for its owner, may read; any signed-in user may create; only the owner may update, archive or delete. Archived tags stay readable but are hidden from list and search by default.",
+        description: "Shared tag catalog row (name, taxonomy, description). Any signed-in user, or an active service user acting for its owner, may read and create; only the owner, or an active service user acting for the owner, may update, archive or delete. A tag a service user creates belongs to its owner. Archived tags stay readable but are hidden from list and search by default.",
 
         traits: [HistorySource],
 
+        // A tag created by an active service user is recorded as its owner's.
+        ownership: { resolve: crate::privacy_policies::TagOwnerResolver },
+
         policies: {
-            // Shared catalog: any signed-in user may read, and so may an active
-            // service user acting for its owner. Other service users are denied, and
-            // service users get no create, update or delete.
+            // Shared catalog: any signed-in user may read and create, and so may an
+            // active service user acting for its owner. Update and delete need the
+            // owner, or an active service user whose owner owns the tag. Other
+            // service users are denied.
             read: {
                 allow: [TAG_SIGNED_IN_USER, TAG_READ_ACTIVE_SERVICE_USER, SYSTEM_ONLY],
             },
             create: {
-                allow: [TAG_SIGNED_IN_USER, SYSTEM_ONLY],
+                allow: [TAG_SIGNED_IN_USER, TAG_CREATE_ACTIVE_SERVICE_USER, SYSTEM_ONLY],
             },
             update: {
-                allow: [TAG_DATA_OWNER, SYSTEM_ONLY],
+                allow: [TAG_DATA_OWNER, TAG_ACTIVE_SERVICE_USER_FOR_OWNER, SYSTEM_ONLY],
             },
             delete: {
-                allow: [TAG_DATA_OWNER, SYSTEM_ONLY],
+                allow: [TAG_DATA_OWNER, TAG_ACTIVE_SERVICE_USER_FOR_OWNER, SYSTEM_ONLY],
             },
         },
 

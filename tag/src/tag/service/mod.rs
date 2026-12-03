@@ -23,8 +23,8 @@ use crate::types::{
 
 use super::TagError;
 use helpers::{
-    ensure_caller_owns_tag, is_archived, owner_display, record_id_str, to_detail_dto_with_id,
-    to_row_dto,
+    caller_user_id, ensure_caller_owns_tag, is_archived, owner_display, record_id_str,
+    to_detail_dto_with_id, to_row_dto,
 };
 
 /// Create a new tag and write its `created` history row.
@@ -61,7 +61,7 @@ pub async fn create(input: TagCreateInput, v: &Valence) -> Result<TagDetailDto, 
         .on_mutation_with_tag_id(&mutation, Some(&id))
         .await
         .map_err(|e| TagError::service("create", e))?;
-    let owner = owner_display(&id, v).await;
+    let owner = owner_display(&id, caller_user_id(v).await.as_deref(), v).await;
     Ok(to_detail_dto_with_id(&created, &id, owner))
 }
 
@@ -118,14 +118,14 @@ pub async fn update(
         .on_mutation_with_tag_id(&mutation, Some(id))
         .await
         .map_err(|e| TagError::service("update", e))?;
-    let owner = owner_display(id, v).await;
+    let owner = owner_display(id, caller_user_id(v).await.as_deref(), v).await;
     Ok(to_detail_dto_with_id(&updated, id, owner))
 }
 
 /// Archive a tag: hide it from [`list`] and search, keep the row and its name.
 ///
-/// Only the owner (or System) may archive; others get
-/// [`TagError::AccessDenied`]. Writes a `status` history row. Archiving an
+/// Only the owner, an active service user acting for the owner, or System may
+/// archive; others get [`TagError::AccessDenied`]. Writes a `status` history row. Archiving an
 /// archived tag returns it unchanged with no history row.
 pub async fn archive(id: &str, v: &Valence) -> Result<TagDetailDto, TagError> {
     set_status(id, TagStatus::Archived, "archive", v).await
@@ -149,7 +149,7 @@ async fn set_status(
         .ok_or_else(|| TagError::not_found(id))?;
     ensure_caller_owns_tag(id, operation, v).await?;
     if is_archived(&before) == (status == TagStatus::Archived) {
-        let owner = owner_display(id, v).await;
+        let owner = owner_display(id, caller_user_id(v).await.as_deref(), v).await;
         return Ok(to_detail_dto_with_id(&before, id, owner));
     }
     let updated = before
@@ -173,13 +173,14 @@ async fn set_status(
         .on_mutation_with_tag_id(&mutation, Some(id))
         .await
         .map_err(|e| TagError::service(operation, e))?;
-    let owner = owner_display(id, v).await;
+    let owner = owner_display(id, caller_user_id(v).await.as_deref(), v).await;
     Ok(to_detail_dto_with_id(&updated, id, owner))
 }
 
 /// Delete a tag by id and write its `deleted` history row.
 ///
-/// Authorizes Delete for the caller (owner / System), appends history under the
+/// Authorizes Delete for the caller (owner, an active service user acting for the
+/// owner, or System), appends history under the
 /// session actor, then deletes the tag with the same actor so
 /// `HistorySource` cascade can clear `tag_history` via delete `defer_to_edge`
 /// (parent Delete) — no System elevate.
@@ -217,7 +218,7 @@ pub async fn get(id: &str, v: &Valence) -> Result<Option<TagDetailDto>, TagError
     else {
         return Ok(None);
     };
-    let owner = owner_display(id, v).await;
+    let owner = owner_display(id, caller_user_id(v).await.as_deref(), v).await;
     Ok(Some(to_detail_dto_with_id(&tag, id, owner)))
 }
 
@@ -237,7 +238,7 @@ pub async fn get_by_name(name: &str, v: &Valence) -> Result<Option<TagDetailDto>
         return Ok(None);
     };
     let id = record_id_str(&tag);
-    let owner = owner_display(&id, v).await;
+    let owner = owner_display(&id, caller_user_id(v).await.as_deref(), v).await;
     Ok(Some(to_detail_dto_with_id(&tag, &id, owner)))
 }
 
@@ -288,10 +289,11 @@ async fn list_rows(
         .order_by_updated_at(valence::query::SortDirection::Desc)
         .await
         .map_err(|e| TagError::service("list", e))?;
+    let caller = caller_user_id(v).await;
     let mut out = Vec::with_capacity(rows.len());
     for tag in rows {
         let id = record_id_str(&tag);
-        let owner = owner_display(&id, v).await;
+        let owner = owner_display(&id, caller.as_deref(), v).await;
         out.push(to_row_dto(&tag, owner));
     }
     Ok(out)
