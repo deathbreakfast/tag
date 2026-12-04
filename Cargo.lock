@@ -5043,7 +5043,6 @@ dependencies = [
 name = "tag-app"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "higgs",
  "icondata",
  "lepton-shell",
