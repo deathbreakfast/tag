@@ -21,9 +21,13 @@
 //!   [Get started](#tag-catalog-crud)
 //! - **Ownership-gated delete** — Only the tag owner or System may delete a
 //!   row; see [`privacy_policies`].
+//! - **Service users act for their owner** — An active Lepton service user
+//!   (an agent) reads the catalog, creates tags that belong to its owner, and
+//!   updates, archives or deletes tags its owner owns. Suspended, deleted and
+//!   built-in service users get none of this.
 //! - **Archive and unarchive** — [`archive`] and [`unarchive`] flip a tag's
-//!   `status` (owner or System only) and write a `status` history row.
-//!   Archived tags are hidden from [`list`] and the search source;
+//!   `status` (owner, the owner's service user, or System) and write a
+//!   `status` history row. Archived tags are hidden from [`list`] and the search source;
 //!   [`list_including_archived`] returns them. They keep their name, so a
 //!   create or rename onto it still fails with [`TagError::DuplicateName`].
 //! - **Catalog search source** — [`search_sources::TagCatalogSearchSource`]

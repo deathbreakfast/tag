@@ -4,28 +4,34 @@ use valence::ownership::OwnershipService;
 use valence::Valence;
 
 use crate::generated::Tag;
+use crate::privacy_policies::{acting_user_id, ownership_names};
 use crate::types::{TagDetailDto, TagRowDto, TagStatus};
 
 use super::TagError;
 
-pub(super) async fn owner_display(tag_id: &str, v: &Valence) -> String {
+/// The user the caller acts for: a signed-in user, or an active service user's owner.
+/// `None` for System and for service users Lepton does not resolve to an owner.
+pub(super) async fn caller_user_id(v: &Valence) -> Option<String> {
+    acting_user_id(v.actor(), v).await
+}
+
+/// Owner label for a tag row: `you` when `caller` (from [`caller_user_id`]) owns it,
+/// the owner id otherwise, and `owner` when there is no caller or no ownership row.
+pub(super) async fn owner_display(tag_id: &str, caller: Option<&str>, v: &Valence) -> String {
+    let Some(caller) = caller else {
+        return "owner".to_string();
+    };
     let bare = valence::ownership::normalize_record_id_for_ownership(tag_id);
-    if let Some(uid) = v.actor().user_id() {
-        let actor_owner = valence::ownership::normalize_record_id_for_ownership(uid);
-        if let Ok(Some(row)) = OwnershipService::get_ownership_json("tag", &bare, v).await {
-            let owner_id = row
-                .get("owner_id")
-                .and_then(|x| x.as_str())
-                .map(valence::ownership::normalize_record_id_for_ownership);
-            if owner_id.as_deref() == Some(actor_owner.as_str()) {
-                return "you".to_string();
-            }
-            if let Some(owner_id) = owner_id {
-                return owner_id;
-            }
-        }
+    let Ok(Some(row)) = OwnershipService::get_ownership_json("tag", &bare, v).await else {
+        return "owner".to_string();
+    };
+    if ownership_names(&row, caller) {
+        return "you".to_string();
     }
-    "owner".to_string()
+    row.get("owner_id").and_then(|x| x.as_str()).map_or_else(
+        || "owner".to_string(),
+        valence::ownership::normalize_record_id_for_ownership,
+    )
 }
 
 pub(super) fn is_archived(tag: &Tag) -> bool {
@@ -71,28 +77,23 @@ pub(super) fn to_detail_dto_with_id(tag: &Tag, id: &str, owner_display: String) 
     dto
 }
 
+/// Refuse the write unless the caller, or the owner an active service user acts for,
+/// owns the tag. System and unresolved service users fall through to Valence's
+/// privacy check, which decides for them.
 pub(super) async fn ensure_caller_owns_tag(
     id: &str,
     operation: &'static str,
     v: &Valence,
 ) -> Result<(), TagError> {
-    if v.actor().user_id().is_none() {
-        return Ok(());
-    }
-    let Some(user_id) = v.actor().user_id() else {
+    let Some(user_id) = caller_user_id(v).await else {
         return Ok(());
     };
     let bare = valence::ownership::normalize_record_id_for_ownership(id);
-    let actor_owner = valence::ownership::normalize_record_id_for_ownership(user_id);
     let ownership = OwnershipService::get_ownership_json("tag", &bare, v)
         .await
         .map_err(|e| TagError::service(operation, e))?
         .ok_or_else(|| TagError::access_denied("tag::TAG_DATA_OWNER"))?;
-    let owner_id = ownership
-        .get("owner_id")
-        .and_then(|x| x.as_str())
-        .map(valence::ownership::normalize_record_id_for_ownership);
-    if owner_id.as_deref() == Some(actor_owner.as_str()) {
+    if ownership_names(&ownership, &user_id) {
         Ok(())
     } else {
         Err(TagError::access_denied("tag::TAG_DATA_OWNER"))
